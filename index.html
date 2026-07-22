@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Epidemiológico - Paludismo</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #2C3E50;
+            --secondary: #18BC9C;
+            --bg-color: #ecf0f1;
+            --text-dark: #333;
+            --card-bg: #ffffff;
+            --border-color: #bdc3c7;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            color: var(--text-dark);
+        }
+
+        .header {
+            background-color: var(--primary);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .header h1 { margin: 0; font-size: 24px; }
+        .header p { margin: 5px 0 0 0; color: #bdc3c7; }
+        
+        .upload-btn-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+        .btn-upload {
+            border: 2px solid var(--secondary);
+            color: white;
+            background-color: var(--secondary);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn-upload:hover {
+            background-color: #128f76;
+            border-color: #128f76;
+        }
+        
+        .filter-select {
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid var(--border-color);
+            background-color: white;
+            font-size: 16px;
+            font-weight: bold;
+            color: var(--primary);
+            cursor: pointer;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        .filter-select:focus, .filter-select:hover {
+            border-color: var(--secondary);
+        }
+
+        .upload-btn-wrapper input[type=file] {
+            font-size: 100px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .kpi-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .kpi-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            text-align: center;
+            border-bottom: 4px solid var(--secondary);
+        }
+        .kpi-card h3 { margin: 0; font-size: 36px; color: var(--primary); }
+        .kpi-card p { margin: 10px 0 0 0; font-size: 14px; font-weight: bold; text-transform: uppercase; color: #7f8c8d; }
+
+        .card-section {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 30px;
+            overflow-x: auto;
+        }
+        h2 { color: var(--primary); margin-top: 0; border-bottom: 2px solid var(--bg-color); padding-bottom: 10px; font-size: 20px;}
+        
+        .timeline-case-container {
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+        .timeline-case-container:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+        .case-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .case-header h3 {
+            margin: 0;
+            color: var(--primary);
+            font-size: 18px;
+        }
+        
+        .horizontal-timeline {
+            display: flex;
+            align-items: flex-start;
+            position: relative;
+            padding-top: 30px;
+            overflow-x: auto;
+            padding-bottom: 20px;
+        }
+        
+        .horizontal-timeline::before {
+            content: '';
+            position: absolute;
+            top: 40px;
+            left: 50px;
+            right: 50px;
+            height: 4px;
+            background-color: var(--secondary);
+            z-index: 1;
+        }
+
+        .ht-node {
+            flex: 1;
+            min-width: 200px;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 0 10px;
+        }
+        
+        .ht-dot {
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            border: 4px solid var(--secondary);
+            border-radius: 50%;
+            margin-bottom: 15px;
+            box-shadow: 0 0 0 4px var(--card-bg);
+        }
+        
+        .transit-dot {
+            border-color: #f39c12;
+        }
+
+        .ht-content {
+            background-color: var(--bg-color);
+            padding: 15px;
+            border-radius: 6px;
+            width: 100%;
+            box-sizing: border-box;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            position: relative;
+        }
+        
+        .ht-content::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            margin-left: -8px;
+            border-width: 0 8px 8px 8px;
+            border-style: solid;
+            border-color: transparent transparent var(--bg-color) transparent;
+        }
+
+        .ht-date {
+            font-size: 12px;
+            font-weight: bold;
+            color: #7f8c8d;
+            margin-bottom: 5px;
+            display: block;
+        }
+        
+        .ht-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: var(--primary);
+            margin: 0 0 5px 0;
+        }
+        
+        .ht-desc {
+            font-size: 12px;
+            margin: 0;
+            color: var(--text-dark);
+        }
+
+        .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; }
+        .badge.negative { background-color: #95a5a6; }
+        .badge.positive { background-color: #e74c3c; }
+        .badge.neutral { background-color: var(--primary); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: var(--primary); color: white; white-space: nowrap; }
+        tr:hover { background-color: #f9f9f9; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #7f8c8d;
+            font-style: italic;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            border: 1px dashed #bdc3c7;
+        }
+        
+        .error-msg {
+            color: #e74c3c;
+            font-weight: bold;
+            margin-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div>
+            <h1>Supervisión de Vigilancia Epidemiológica: Paludismo</h1>
+            <p>Periodo de Evaluación: 2023 - 2026</p>
+        </div>
+        <div style="text-align: right;">
+            <div style="display: flex; gap: 15px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
+                <select id="year-filter" class="filter-select" style="display: block;"><option value="ALL">Todo el Periodo (2023 - 2026)</option><option value="2026">Año 2026</option><option value="2025">Año 2025</option><option value="2024">Año 2024</option><option value="2023">Año 2023</option></select>
+                
+                <div class="upload-btn-wrapper" id="upload-wrapper">
+                    <button class="btn-upload">Cargar Plantilla Excel</button>
+                    <input type="file" id="excel-file" accept=".xlsx, .xls">
+                </div>
+                
+                <button id="export-btn" class="btn-upload" style="background-color: rgb(41, 128, 185); border-color: rgb(41, 128, 185); display: inline-block;">Exportar HTML Listo</button>
+            </div>
+            <div id="error-message" class="error-msg" style="display: none;">Error al leer el archivo. Verifica el formato.</div>
+        </div>
+    </div>
+
+    <div class="kpi-container">
+        <div class="kpi-card">
+            <h3 id="kpi-casos">2</h3>
+            <p>Casos Probables Evaluados</p>
+        </div>
+        <div class="kpi-card">
+            <h3 id="kpi-confirmados">1</h3>
+            <p>Casos Confirmados</p>
+        </div>
+        <div class="kpi-card">
+            <h3 id="kpi-tiempo">1.0</h3>
+            <p>Días Promedio de Respuesta</p>
+        </div>
+        <div class="kpi-card">
+            <h3 id="kpi-muestras">123</h3>
+            <p>Total Muestras Tomadas</p>
+        </div>
+    </div>
+
+    <div class="card-section">
+        <h2>Líneas de Tiempo por Caso (Trayectoria y Control)</h2>
+        <div id="timeline-container">
+                    <div class="timeline-case-container">
+                        <div class="case-header">
+                            <h3>Caso: CASO-01</h3>
+                            <span class="badge positive">CONFIRMADO</span>
+                        </div>
+                        <div class="horizontal-timeline">
+                            
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">26/7/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">COLOMBIA</h4>
+                                <p class="ht-desc">Llegada: 26/7/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">28/7/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">PANAMÁ</h4>
+                                <p class="ht-desc">Llegada: 28/7/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">1/8/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">Costa Rica</h4>
+                                <p class="ht-desc">Llegada: 1/8/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">3/8/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">Nicaragua</h4>
+                                <p class="ht-desc">Llegada: 3/8/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">5/8/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">Honduras</h4>
+                                <p class="ht-desc">Llegada: 5/8/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">6/8/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">El Salvador</h4>
+                                <p class="ht-desc">Llegada: 6/8/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">7/8/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">Guatemala</h4>
+                                <p class="ht-desc">Llegada: 7/8/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">8/8/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">Mexico</h4>
+                                <p class="ht-desc">Llegada: 8/8/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">30/8/2023</span>
+                                <h4 class="ht-title" style="">Notificación</h4>
+                                <p class="ht-desc">Origen: Importado</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">30/8/2023</span>
+                                <h4 class="ht-title" style="">Muestra</h4>
+                                <p class="ht-desc">Oportunidad: 1 días</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">Cierre</span>
+                                <h4 class="ht-title" style="">ELIMINADO</h4>
+                                <p class="ht-desc">Cerco epidemiológico 100%. Tratamiento administrado.</p>
+                            </div>
+                        </div>
+                    
+                        </div>
+                    </div>
+                
+                    <div class="timeline-case-container">
+                        <div class="case-header">
+                            <h3>Caso: CASO-02</h3>
+                            <span class="badge negative">DESCARTADO</span>
+                        </div>
+                        <div class="horizontal-timeline">
+                            
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">23/12/2025</span>
+                                <h4 class="ht-title" style="color: #d35400;">OAXACA</h4>
+                                <p class="ht-desc">Llegada: 23/12/2025</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot transit-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">10/1/2023</span>
+                                <h4 class="ht-title" style="color: #d35400;">NUEVO LEÓN</h4>
+                                <p class="ht-desc">Llegada: 10/1/2023</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">13/1/2026</span>
+                                <h4 class="ht-title" style="">Notificación</h4>
+                                <p class="ht-desc">Origen: Foraneo</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">13/1/2026</span>
+                                <h4 class="ht-title" style="">Muestra</h4>
+                                <p class="ht-desc">Oportunidad: 1 días</p>
+                            </div>
+                        </div>
+                    
+                        <div class="ht-node">
+                            <div class="ht-dot"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">Cierre</span>
+                                <h4 class="ht-title" style="">ELIMINADO</h4>
+                                <p class="ht-desc">Rociado domiciliado</p>
+                            </div>
+                        </div>
+                    
+                        </div>
+                    </div>
+                </div>
+    </div>
+
+    <div class="card-section">
+        <h2>Matriz Analítica de Casos (Casos_Historicos)</h2>
+        <div style="overflow-x:auto;">
+            <table id="table-casos">
+                <thead>
+                    <tr>
+                        <th>ID Caso</th>
+                        <th>Año</th>
+                        <th>Semana Epi</th>
+                        <th>Clasificación</th>
+                        <th>Origen</th>
+                        <th>Notificación</th>
+                        <th>Toma de Muestra</th>
+                        <th>Días Oportunidad</th>
+                        <th>Estatus Foco</th>
+                        <th>Acción Realizada</th>
+                    </tr>
+                </thead>
+                <tbody><tr>
+                    <td><strong>CASO-01</strong></td>
+                    <td>2023</td>
+                    <td>35</td>
+                    <td>CONFIRMADO</td>
+                    <td>Importado</td>
+                    <td>45168</td>
+                    <td>45168</td>
+                    <td>1</td>
+                    <td>ELIMINADO</td>
+                    <td>Cerco epidemiológico 100%. Tratamiento administrado.</td>
+                </tr><tr>
+                    <td><strong>CASO-02</strong></td>
+                    <td>2026</td>
+                    <td>2</td>
+                    <td>DESCARTADO</td>
+                    <td>Foraneo</td>
+                    <td>46035</td>
+                    <td>46035</td>
+                    <td>1</td>
+                    <td>ELIMINADO</td>
+                    <td>Rociado domiciliado</td>
+                </tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card-section">
+        <h2>Vigilancia Operativa</h2>
+        <div style="overflow-x:auto;">
+            <table id="table-vigilancia">
+                <thead>
+                    <tr>
+                        <th>Año</th>
+                        <th>Muestras Tomadas</th>
+                        <th>Criaderos Eliminados</th>
+                        <th>Pláticas Promoción</th>
+                    </tr>
+                </thead>
+                <tbody><tr>
+                    <td><strong>2023</strong></td>
+                    <td>59</td>
+                    <td>-</td>
+                    <td>-</td>
+                </tr><tr>
+                    <td><strong>2024</strong></td>
+                    <td>23</td>
+                    <td>12</td>
+                    <td>-</td>
+                </tr><tr>
+                    <td><strong>2025</strong></td>
+                    <td>17</td>
+                    <td>12</td>
+                    <td>-</td>
+                </tr><tr>
+                    <td><strong>2026</strong></td>
+                    <td>24</td>
+                    <td>3</td>
+                    <td>-</td>
+                </tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script id="embedded-data" type="application/json">{"casos":[{"ID_Caso":"CASO-01","Año":2023,"Semana_Epi":35,"Unidad_Notificante":"Centro de Salud Cadereyta","Clasificación":"CONFIRMADO","Origen":"Importado","Fecha_Notificación":45168,"Fecha_Toma_Muestra":45168,"Fecha_Rociados":45169,"Días_Oportunidad":1,"Estatus_Foco":"ELIMINADO","LUGAR DE TRANSITO":"COLOMBIA","FECHA DE LLEGADA":45133,"LUGAR DE TRANSITO_1":"PANAMÁ","FECHA DE LLEGADA_1":45135,"LUGAR DE TRANSITO_2":"Costa Rica","FECHA DE LLEGADA_2":45139,"LUGAR DE TRANSITO_3":"Nicaragua","FECHA DE LLEGADA_3":45141,"LUGAR DE TRANSITO_4":"Honduras","FECHA DE LLEGADA_4":45143,"LUGAR DE TRANSITO_5":"El Salvador","FECHA DE LLEGADA_5":45144,"LUGAR DE TRANSITO_6":"Guatemala","FECHA DE LLEGADA_6":45145,"LUGAR DE TRANSITO_7":"Mexico","FECHA DE LLEGADA_7":45146,"Acción_Realizada":"Cerco epidemiológico 100%. Tratamiento administrado."},{"ID_Caso":"CASO-02","Año":2026,"Semana_Epi":2,"Unidad_Notificante":"C.S.R. HACIENDA EL REFUGIO","Clasificación":"DESCARTADO","Origen":"Foraneo","Fecha_Notificación":46035,"Fecha_Toma_Muestra":46035,"Fecha_Rociados":46036,"Días_Oportunidad":1,"Estatus_Foco":"ELIMINADO","LUGAR DE TRANSITO":"OAXACA","FECHA DE LLEGADA":46014,"LUGAR DE TRANSITO_1":"NUEVO LEÓN","FECHA DE LLEGADA_1":44936,"LUGAR DE TRANSITO_2":"","FECHA DE LLEGADA_2":"","LUGAR DE TRANSITO_3":"","FECHA DE LLEGADA_3":"","LUGAR DE TRANSITO_4":"","FECHA DE LLEGADA_4":"","LUGAR DE TRANSITO_5":"","FECHA DE LLEGADA_5":"","LUGAR DE TRANSITO_6":"","FECHA DE LLEGADA_6":"","LUGAR DE TRANSITO_7":"","FECHA DE LLEGADA_7":"","Acción_Realizada":"Rociado domiciliado"}],"vigilancia":[{"Año":2023,"Total_Muestras_Tomadas":59,"Focos_Supervisados":0,"Criaderos_Eliminados":"","Promoción_Salud_Pláticas":""},{"Año":2024,"Total_Muestras_Tomadas":23,"Focos_Supervisados":0,"Criaderos_Eliminados":12,"Promoción_Salud_Pláticas":""},{"Año":2025,"Total_Muestras_Tomadas":17,"Focos_Supervisados":0,"Criaderos_Eliminados":12,"Promoción_Salud_Pláticas":""},{"Año":2026,"Total_Muestras_Tomadas":24,"Focos_Supervisados":0,"Criaderos_Eliminados":3,"Promoción_Salud_Pláticas":""}]}</script>
+
+    <script>
+        let globalCasos = [];
+        let globalVigilancia = [];
+
+        // Normaliza encabezados para tolerar: Año, ANO, año , AÑO, etc.
+        function normalizeKey(value) {
+            return String(value || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[\s_\-]/g, '')
+                .toLowerCase();
+        }
+
+        // Obtiene una columna aunque el encabezado tenga acentos, espacios o guiones bajos.
+        function getField(row, possibleNames) {
+            if (!row || typeof row !== 'object') return undefined;
+            const normalizedNames = possibleNames.map(normalizeKey);
+            const foundKey = Object.keys(row).find(key => normalizedNames.includes(normalizeKey(key)));
+            return foundKey !== undefined ? row[foundKey] : undefined;
+        }
+
+        // Convierte cualquier formato razonable del Excel a un año de cuatro dígitos.
+        function extractYear(row) {
+            const directValue = getField(row, ['Año', 'Ano', 'Year']);
+
+            if (directValue !== undefined && directValue !== null && String(directValue).trim() !== '') {
+                const directText = String(directValue).trim();
+                const yearMatch = directText.match(/(?:19|20)\d{2}/);
+                if (yearMatch) return yearMatch[0];
+
+                const numericYear = Number(directText.replace(/,/g, ''));
+                if (Number.isInteger(numericYear) && numericYear >= 1900 && numericYear <= 2100) {
+                    return String(numericYear);
+                }
+            }
+
+            // Respaldo: intenta obtener el año desde columnas de fecha.
+            const dateValue = getField(row, [
+                'Fecha_Notificación', 'Fecha Notificación',
+                'Fecha_Toma_Muestra', 'Fecha Toma Muestra',
+                'Fecha', 'Fecha de Notificación'
+            ]);
+
+            if (dateValue !== undefined && dateValue !== null && String(dateValue).trim() !== '') {
+                if (typeof dateValue === 'number') {
+                    const excelDate = new Date(Math.round((dateValue - 25569) * 86400 * 1000));
+                    const year = excelDate.getUTCFullYear();
+                    if (year >= 1900 && year <= 2100) return String(year);
+                }
+
+                const dateText = String(dateValue).trim();
+                const yearMatch = dateText.match(/(?:19|20)\d{2}/);
+                if (yearMatch) return yearMatch[0];
+
+                const parsedDate = new Date(dateText);
+                if (!Number.isNaN(parsedDate.getTime())) return String(parsedDate.getFullYear());
+            }
+
+            return '';
+        }
+
+        function loadEmbeddedData() {
+            const embeddedDataScript = document.getElementById('embedded-data');
+            if (!embeddedDataScript) return false;
+
+            try {
+                const embeddedData = JSON.parse(embeddedDataScript.textContent || '{}');
+                globalCasos = Array.isArray(embeddedData.casos) ? embeddedData.casos : [];
+                globalVigilancia = Array.isArray(embeddedData.vigilancia) ? embeddedData.vigilancia : [];
+                return globalCasos.length > 0 || globalVigilancia.length > 0;
+            } catch (e) {
+                console.error('Error leyendo los datos incorporados:', e);
+                return false;
+            }
+        }
+
+        function initializeDashboard() {
+            const hasEmbeddedData = loadEmbeddedData();
+
+            const fileInput = document.getElementById('excel-file');
+            const yearFilter = document.getElementById('year-filter');
+            const exportButton = document.getElementById('export-btn');
+
+            if (fileInput) fileInput.addEventListener('change', handleFile);
+            if (yearFilter) yearFilter.addEventListener('change', applyFilters);
+            if (exportButton) exportButton.addEventListener('click', exportHTML);
+
+            if (hasEmbeddedData) {
+                document.getElementById('upload-wrapper').style.display = 'none';
+                document.getElementById('export-btn').style.display = 'none';
+                populateYearFilter();
+                document.getElementById('year-filter').value = 'ALL';
+                applyFilters();
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeDashboard, { once: true });
+        } else {
+            initializeDashboard();
+        }
+
+        function handleFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    
+                    document.getElementById('error-message').style.display = 'none';
+
+                    const casosSheetName = workbook.SheetNames.find(n => n.toLowerCase().includes("caso"));
+                    const vigilanciaSheetName = workbook.SheetNames.find(n => n.toLowerCase().includes("vigilancia"));
+
+                    const casosData = casosSheetName ? XLSX.utils.sheet_to_json(workbook.Sheets[casosSheetName], {raw: true, defval: ''}) : [];
+                    const vigilanciaData = vigilanciaSheetName ? XLSX.utils.sheet_to_json(workbook.Sheets[vigilanciaSheetName], {raw: true, defval: ''}) : [];
+
+                    globalCasos = casosData;
+                    globalVigilancia = vigilanciaData;
+
+                    populateYearFilter();
+                    applyFilters();
+                    
+                    document.getElementById('export-btn').style.display = 'inline-block';
+                } catch (error) {
+                    console.error(error);
+                    document.getElementById('error-message').style.display = 'block';
+                    document.getElementById('error-message').innerText = "Error procesando el archivo. Verifica el formato.";
+                }
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        function populateYearFilter() {
+            const filter = document.getElementById('year-filter');
+            const previousSelection = filter.value || 'ALL';
+            const years = new Set();
+
+            globalCasos.forEach(row => {
+                const year = extractYear(row);
+                if (year) years.add(year);
+            });
+            globalVigilancia.forEach(row => {
+                const year = extractYear(row);
+                if (year) years.add(year);
+            });
+
+            const sortedYears = Array.from(years).sort((a, b) => Number(b) - Number(a));
+            const periodText = sortedYears.length
+                ? `${sortedYears[sortedYears.length - 1]} - ${sortedYears[0]}`
+                : 'Todo el periodo';
+
+            filter.innerHTML = `<option value="ALL">Todo el Periodo (${periodText})</option>`;
+
+            sortedYears.forEach(year => {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = `Año ${year}`;
+                filter.appendChild(option);
+            });
+
+            filter.style.display = sortedYears.length ? 'block' : 'none';
+            filter.value = sortedYears.includes(previousSelection) ? previousSelection : 'ALL';
+        }
+
+        function applyFilters() {
+            const selectedYear = String(document.getElementById('year-filter').value || 'ALL');
+
+            const filteredCasos = selectedYear === 'ALL'
+                ? [...globalCasos]
+                : globalCasos.filter(row => extractYear(row) === selectedYear);
+
+            const filteredVigilancia = selectedYear === 'ALL'
+                ? [...globalVigilancia]
+                : globalVigilancia.filter(row => extractYear(row) === selectedYear);
+
+            updateDashboard(filteredCasos, filteredVigilancia);
+        }
+
+        function updateDashboard(casos, vigilancia) {
+            updateKPIs(casos, vigilancia);
+            renderTimeline(casos);
+            renderCasosTable(casos);
+            renderVigilanciaTable(vigilancia);
+        }
+
+        function updateKPIs(casos, vigilancia) {
+            document.getElementById('kpi-casos').textContent = casos.length;
+            
+            let confirmados = 0;
+            casos.forEach(c => {
+                const clasificacion = (c["Clasificación"] || "").toString().toLowerCase();
+                if (clasificacion.includes('confirmado') || clasificacion.includes('positivo')) {
+                    confirmados++;
+                }
+            });
+            document.getElementById('kpi-confirmados').textContent = confirmados;
+            
+            let sumaDias = 0;
+            let countDias = 0;
+            casos.forEach(c => {
+                const dias = parseInt(c["Días_Oportunidad"] || c["Días Oportunidad"]);
+                if (!isNaN(dias)) {
+                    sumaDias += dias;
+                    countDias++;
+                }
+            });
+            const promedioDias = countDias > 0 ? (sumaDias / countDias).toFixed(1) : "-";
+            document.getElementById('kpi-tiempo').textContent = promedioDias;
+
+            let totalMuestras = 0;
+            vigilancia.forEach(v => {
+                const val = parseInt(v["Total_Muestras_Tomadas"] || v["Muestras_Tomadas"] || v["Muestras"] || 0);
+                if (!isNaN(val)) totalMuestras += val;
+            });
+            document.getElementById('kpi-muestras').textContent = totalMuestras;
+        }
+
+        function renderTimeline(casos) {
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = '';
+
+            if (casos.length === 0) {
+                container.innerHTML = '<div class="empty-state">No hay casos registrados para este filtro.</div>';
+                return;
+            }
+
+            const formatDate = (val) => {
+                if (!val) return 'S/D';
+                if (typeof val === 'number') {
+                    const date = new Date(Math.round((val - 25569) * 86400 * 1000));
+                    date.setMinutes(date.getMinutes() + date.getTimezoneOffset());
+                    return date.toLocaleDateString('es-MX');
+                }
+                return val;
+            };
+
+            casos.forEach(caso => {
+                const clasificacion = caso["Clasificación"] || "No definida";
+                let badgeClass = 'neutral';
+                if (clasificacion.toLowerCase().includes('descartado') || clasificacion.toLowerCase().includes('negativo')) {
+                    badgeClass = 'negative';
+                } else if (clasificacion.toLowerCase().includes('confirmado') || clasificacion.toLowerCase().includes('positivo')) {
+                    badgeClass = 'positive';
+                }
+
+                const eventos = [];
+                const keys = Object.keys(caso);
+                
+                // Detección tolerante de columnas de tránsito
+                const transitKeys = keys.filter(k => k.replace(/[\s_]/g, '').toLowerCase().includes('lugardetransito'));
+                
+                let transitos = [];
+                transitKeys.forEach(lugarKey => {
+                    let suffix = '';
+                    const match = lugarKey.match(/([_\s]?\d+)$/);
+                    if (match) suffix = match[1];
+                    
+                    const llegadaKey = keys.find(k => {
+                        const kMatch = k.match(/([_\s]?\d+)$/);
+                        const kSuffix = kMatch ? kMatch[1] : '';
+                        return k.replace(/[\s_]/g, '').toLowerCase().includes('fechadellegada') && kSuffix === suffix;
+                    });
+                    const salidaKey = keys.find(k => {
+                        const kMatch = k.match(/([_\s]?\d+)$/);
+                        const kSuffix = kMatch ? kMatch[1] : '';
+                        return k.replace(/[\s_]/g, '').toLowerCase().includes('fechadesalida') && kSuffix === suffix;
+                    });
+                    
+                    const lugar = caso[lugarKey];
+                    if (lugar && typeof lugar === 'string' && lugar.trim() !== "") {
+                        transitos.push({
+                            lugar: lugar,
+                            llegada: llegadaKey && caso[llegadaKey] ? caso[llegadaKey] : 'S/D',
+                            salida: salidaKey && caso[salidaKey] ? caso[salidaKey] : 'S/D'
+                        });
+                    }
+                });
+
+                transitos.forEach(t => {
+                    let desc = `Llegada: ${formatDate(t.llegada)}`;
+                    if (t.salida !== 'S/D') desc += `<br>Salida: ${formatDate(t.salida)}`;
+                    eventos.push({
+                        fecha: formatDate(t.llegada) !== 'S/D' ? formatDate(t.llegada) : 'Transito',
+                        titulo: `${t.lugar}`,
+                        desc: desc,
+                        isTransit: true
+                    });
+                });
+
+                // Notificación
+                const fechaNotif = caso["Fecha_Notificación"] || caso["Fecha Notificación"] || "S/D";
+                eventos.push({
+                    fecha: formatDate(fechaNotif),
+                    titulo: "Notificación",
+                    desc: `Origen: ${caso["Origen"] || 'N/A'}`,
+                    isTransit: false
+                });
+
+                // Toma de Muestra
+                const fechaMuestra = caso["Fecha_Toma_Muestra"] || caso["Fecha Toma Muestra"];
+                const diasOportunidad = caso["Días_Oportunidad"] || caso["Días Oportunidad"];
+                if (fechaMuestra || diasOportunidad !== undefined) {
+                     eventos.push({
+                        fecha: formatDate(fechaMuestra) !== 'S/D' ? formatDate(fechaMuestra) : `A los ${diasOportunidad} días`,
+                        titulo: "Muestra",
+                        desc: `Oportunidad: ${diasOportunidad !== undefined ? diasOportunidad : 'N/A'} días`,
+                        isTransit: false
+                    });
+                }
+
+                // Cierre
+                const estatusFoco = caso["Estatus_Foco"] || caso["Estatus Foco"];
+                const accionRealizada = caso["Acción_Realizada"] || caso["Acción Realizada"];
+                if (accionRealizada || estatusFoco) {
+                    eventos.push({
+                        fecha: "Cierre",
+                        titulo: estatusFoco || "Acción",
+                        desc: accionRealizada || "Verificado",
+                        isTransit: false
+                    });
+                }
+
+                let nodosHTML = '';
+                eventos.forEach(ev => {
+                    const dotClass = ev.isTransit ? 'ht-dot transit-dot' : 'ht-dot';
+                    const titleStyle = ev.isTransit ? 'color: #d35400;' : '';
+                    
+                    nodosHTML += `
+                        <div class="ht-node">
+                            <div class="${dotClass}"></div>
+                            <div class="ht-content">
+                                <span class="ht-date">${ev.fecha}</span>
+                                <h4 class="ht-title" style="${titleStyle}">${ev.titulo}</h4>
+                                <p class="ht-desc">${ev.desc}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                const html = `
+                    <div class="timeline-case-container">
+                        <div class="case-header">
+                            <h3>Caso: ${caso["ID_Caso"] || caso["ID Caso"] || "Sin ID"}</h3>
+                            <span class="badge ${badgeClass}">${clasificacion}</span>
+                        </div>
+                        <div class="horizontal-timeline">
+                            ${nodosHTML}
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        function renderCasosTable(casos) {
+            const tbody = document.querySelector('#table-casos tbody');
+            tbody.innerHTML = '';
+            
+            if (casos.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="empty-state">No hay casos registrados.</td></tr>';
+                return;
+            }
+
+            casos.forEach(caso => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${caso["ID_Caso"] || caso["ID Caso"] || '-'}</strong></td>
+                    <td>${extractYear(caso) || '-'}</td>
+                    <td>${caso["Semana_Epi"] || caso["Semana Epi"] || '-'}</td>
+                    <td>${caso["Clasificación"] || '-'}</td>
+                    <td>${caso["Origen"] || '-'}</td>
+                    <td>${caso["Fecha_Notificación"] || caso["Fecha Notificación"] || '-'}</td>
+                    <td>${caso["Fecha_Toma_Muestra"] || caso["Fecha Toma Muestra"] || '-'}</td>
+                    <td>${caso["Días_Oportunidad"] !== undefined ? caso["Días_Oportunidad"] : (caso["Días Oportunidad"] !== undefined ? caso["Días Oportunidad"] : '-')}</td>
+                    <td>${caso["Estatus_Foco"] || caso["Estatus Foco"] || '-'}</td>
+                    <td>${caso["Acción_Realizada"] || caso["Acción Realizada"] || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        
+        function renderVigilanciaTable(vigilancia) {
+            const tbody = document.querySelector('#table-vigilancia tbody');
+            tbody.innerHTML = '';
+            
+            if (vigilancia.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No hay datos de vigilancia.</td></tr>';
+                return;
+            }
+
+            vigilancia.forEach(v => {
+                const muestras = v["Total_Muestras_Tomadas"] || v["Muestras_Tomadas"] || v["Muestras"] || '-';
+                const criaderos = v["Criaderos_Eliminados"] || v["Criaderos Eliminados"] || '-';
+                const platicas = v["Promoción_Salud_Pláticas"] || v["Pláticas_Promoción"] || v["Pláticas Promoción"] || '-';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${extractYear(v) || '-'}</strong></td>
+                    <td>${muestras}</td>
+                    <td>${criaderos}</td>
+                    <td>${platicas}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function exportHTML() {
+            if (globalCasos.length === 0 && globalVigilancia.length === 0) {
+                alert("No hay datos cargados para exportar.");
+                return;
+            }
+
+            const dataToEmbed = {
+                casos: globalCasos,
+                vigilancia: globalVigilancia
+            };
+
+            // Trabaja sobre una copia completa del documento para no alterar el dashboard abierto.
+            const exportedDocument = document.documentElement.cloneNode(true);
+            let embeddedScript = exportedDocument.querySelector('#embedded-data');
+
+            if (!embeddedScript) {
+                embeddedScript = document.createElement('script');
+                embeddedScript.id = 'embedded-data';
+                embeddedScript.type = 'application/json';
+                const mainScript = exportedDocument.querySelector('body > script:not(#embedded-data)');
+                if (mainScript) {
+                    mainScript.parentNode.insertBefore(embeddedScript, mainScript);
+                } else {
+                    exportedDocument.querySelector('body').appendChild(embeddedScript);
+                }
+            }
+
+            // Evita que un texto dentro de Excel cierre accidentalmente la etiqueta script.
+            embeddedScript.textContent = JSON.stringify(dataToEmbed).replace(/<\/script/gi, '<\/script');
+
+            // El archivo exportado abre siempre mostrando todo el periodo.
+            const exportedFilter = exportedDocument.querySelector('#year-filter');
+            if (exportedFilter) exportedFilter.value = 'ALL';
+
+            const htmlContent = '<!DOCTYPE html>\n' + exportedDocument.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Dashboard_Paludismo_Exportado_Filtro_Funcional.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+    </script>
+
+</body></html>
